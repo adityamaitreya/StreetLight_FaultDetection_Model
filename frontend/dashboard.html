@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Street Light Fault Detection Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-1: #f4f0ff;
+            --bg-2: #e9f6ff;
+            --card: rgba(255, 255, 255, 0.88);
+            --ink: #1e2330;
+            --muted: #667085;
+            --primary: #5b6cff;
+            --primary-deep: #3a49c9;
+            --healthy: #1f9d55;
+            --fault: #d64545;
+            --border: rgba(89, 102, 255, 0.15);
+            --shadow: 0 24px 70px rgba(40, 57, 128, 0.16);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            color: var(--ink);
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            background:
+                radial-gradient(circle at top left, rgba(91, 108, 255, 0.18), transparent 30%),
+                radial-gradient(circle at bottom right, rgba(31, 157, 85, 0.10), transparent 28%),
+                linear-gradient(135deg, var(--bg-1), var(--bg-2));
+            padding: 24px;
+        }
+
+        .shell {
+            width: min(1280px, 100%);
+            margin: 0 auto;
+        }
+
+        .hero {
+            display: grid;
+            grid-template-columns: 1.3fr 0.7fr;
+            gap: 18px;
+            margin-bottom: 18px;
+        }
+
+        .hero-panel,
+        .panel {
+            background: var(--card);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            border-radius: 24px;
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(14px);
+        }
+
+        .hero-panel {
+            padding: 28px;
+        }
+
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            background: rgba(91, 108, 255, 0.10);
+            color: var(--primary-deep);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 16px;
+        }
+
+        h1 {
+            font-size: clamp(30px, 4vw, 48px);
+            line-height: 1.05;
+            margin-bottom: 10px;
+        }
+
+        .lead {
+            color: var(--muted);
+            font-size: 15px;
+            line-height: 1.6;
+            max-width: 60ch;
+        }
+
+        .top-right {
+            display: grid;
+            gap: 18px;
+        }
+
+        .sync-card {
+            padding: 22px;
+        }
+
+        .status-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--muted);
+            margin-bottom: 12px;
+        }
+
+        .status-value {
+            font-size: 26px;
+            font-weight: 800;
+            margin-bottom: 8px;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 14px;
+            border-radius: 999px;
+            font-weight: 700;
+            border: 1px solid transparent;
+        }
+
+        .status-pill.healthy {
+            color: var(--healthy);
+            background: rgba(31, 157, 85, 0.10);
+            border-color: rgba(31, 157, 85, 0.18);
+        }
+
+        .status-pill.fault {
+            color: var(--fault);
+            background: rgba(214, 69, 69, 0.10);
+            border-color: rgba(214, 69, 69, 0.18);
+        }
+
+        .status-pill.demo {
+            color: #495057;
+            background: rgba(102, 112, 133, 0.12);
+            border-color: rgba(102, 112, 133, 0.18);
+        }
+
+        .sync-line {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 10px;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .sync-line strong {
+            color: var(--ink);
+            word-break: break-word;
+            text-align: right;
+            font-weight: 700;
+        }
+
+        .section-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        .metric-card {
+            padding: 18px;
+            min-height: 128px;
+        }
+
+        .metric-name {
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+
+        .metric-value {
+            font-size: 34px;
+            font-weight: 800;
+            margin-bottom: 6px;
+        }
+
+        .metric-unit {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .metric-card:nth-child(1) {
+            border-top: 4px solid #6782ff;
+        }
+
+        .metric-card:nth-child(2) {
+            border-top: 4px solid #3bb9d6;
+        }
+
+        .metric-card:nth-child(3) {
+            border-top: 4px solid #ef9f3c;
+        }
+
+        .metric-card:nth-child(4) {
+            border-top: 4px solid #8c6cf3;
+        }
+
+        .action-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+            align-items: center;
+        }
+
+        .repair-input {
+            flex: 1 1 280px;
+            min-width: 220px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 12px 14px;
+            background: rgba(255, 255, 255, 0.92);
+            color: var(--ink);
+            font-size: 14px;
+            outline: none;
+        }
+
+        .repair-input:focus {
+            border-color: rgba(91, 108, 255, 0.45);
+            box-shadow: 0 0 0 4px rgba(91, 108, 255, 0.10);
+        }
+
+        button {
+            border: 0;
+            border-radius: 14px;
+            padding: 12px 18px;
+            font-weight: 700;
+            cursor: pointer;
+            color: white;
+            background: linear-gradient(135deg, var(--primary), var(--primary-deep));
+            box-shadow: 0 12px 30px rgba(91, 108, 255, 0.22);
+            transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+        }
+
+        button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 16px 34px rgba(91, 108, 255, 0.28);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .button-secondary {
+            background: linear-gradient(135deg, #2d3142, #40455f);
+        }
+
+        .button-warning {
+            background: linear-gradient(135deg, #bf6b1e, #e08b2f);
+        }
+
+        .panel {
+            padding: 22px;
+            margin-bottom: 18px;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .panel-title {
+            font-size: 18px;
+            font-weight: 800;
+        }
+
+        .panel-note {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .chart-wrap {
+            height: 280px;
+        }
+
+        .logs-table {
+            width: 100%;
+            border-collapse: collapse;
+            overflow: hidden;
+            border-radius: 16px;
+        }
+
+        .logs-table thead th {
+            background: rgba(91, 108, 255, 0.08);
+            color: var(--muted);
+            text-align: left;
+            padding: 14px 12px;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .logs-table tbody td {
+            padding: 14px 12px;
+            border-top: 1px solid rgba(102, 112, 133, 0.10);
+            vertical-align: top;
+            font-size: 14px;
+        }
+
+        .logs-table tbody tr:hover {
+            background: rgba(91, 108, 255, 0.04);
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 6px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .badge.fault {
+            background: rgba(214, 69, 69, 0.12);
+            color: var(--fault);
+        }
+
+        .badge.healthy {
+            background: rgba(31, 157, 85, 0.12);
+            color: var(--healthy);
+        }
+
+        .badge.repair {
+            background: rgba(239, 159, 60, 0.14);
+            color: #b36200;
+        }
+
+        .badge.demo {
+            background: rgba(102, 112, 133, 0.14);
+            color: #495057;
+        }
+
+        .footer-note {
+            color: var(--muted);
+            font-size: 13px;
+            text-align: center;
+            padding: 6px 0 14px;
+        }
+
+        @media (max-width: 1100px) {
+            .hero,
+            .section-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 720px) {
+            body {
+                padding: 14px;
+            }
+
+            .hero,
+            .section-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .panel-header {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .chart-wrap {
+                height: 220px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="shell">
+        <div class="hero">
+            <div class="hero-panel">
+                <div class="eyebrow">Local Ethereum + Random Forest</div>
+                <h1>Street Light Fault Detection Dashboard</h1>
+                <p class="lead">
+                    Live street light values are generated in Python, scored by the ML model,
+                    and written to a beginner-friendly blockchain log that can run on Ganache.
+                </p>
+            </div>
+
+            <div class="top-right">
+                <div class="panel sync-card">
+                    <div class="status-label">Current Prediction</div>
+                    <div class="status-value" id="prediction">--</div>
+                    <div class="status-pill demo" id="faultStatus">Waiting for live data</div>
+                </div>
+
+                <div class="panel sync-card">
+                    <div class="status-label">Blockchain Status</div>
+                    <div class="sync-line"><span>Mode</span><strong id="chainMode">Demo mode</strong></div>
+                    <div class="sync-line"><span>Connection</span><strong id="chainConnection">Not checked</strong></div>
+                    <div class="sync-line"><span>Last Tx</span><strong id="chainTx">--</strong></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section-grid">
+            <div class="panel metric-card">
+                <div class="metric-name">Voltage</div>
+                <div class="metric-value" id="voltage">--</div>
+                <div class="metric-unit">V</div>
+            </div>
+            <div class="panel metric-card">
+                <div class="metric-name">Current</div>
+                <div class="metric-value" id="current">--</div>
+                <div class="metric-unit">A</div>
+            </div>
+            <div class="panel metric-card">
+                <div class="metric-name">Temperature</div>
+                <div class="metric-value" id="temperature">--</div>
+                <div class="metric-unit">°C</div>
+            </div>
+            <div class="panel metric-card">
+                <div class="metric-name">Brightness</div>
+                <div class="metric-value" id="brightness">--</div>
+                <div class="metric-unit">lux</div>
+            </div>
+        </div>
+
+        <div class="action-row">
+            <button onclick="startSimulation()">▶ Start Simulation</button>
+            <button class="button-secondary" onclick="stopSimulation()">⏹ Stop Simulation</button>
+            <button onclick="refreshLiveSample()">🔍 Get Prediction</button>
+            <input class="repair-input" id="repairLogInput" type="text" value="Repair completed and light restored" aria-label="Repair log note">
+            <button class="button-warning" onclick="logRepair()">🛠 Log Repair</button>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <div>
+                    <div class="panel-title">Energy Graph</div>
+                    <div class="panel-note">Simulated power trend based on voltage × current</div>
+                </div>
+                <div class="panel-note" id="energyLabel">No samples yet</div>
+            </div>
+            <div class="chart-wrap">
+                <canvas id="energyChart"></canvas>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <div>
+                    <div class="panel-title">Blockchain Logs</div>
+                    <div class="panel-note">Recent pole events recorded locally or on Ganache</div>
+                </div>
+                <div class="panel-note" id="logCount">0 logs</div>
+            </div>
+
+            <div style="overflow-x:auto;">
+                <table class="logs-table">
+                    <thead>
+                        <tr>
+                            <th>Pole ID</th>
+                            <th>Status</th>
+                            <th>Timestamp</th>
+                            <th>Repair Log</th>
+                            <th>Tx / Mode</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logsBody">
+                        <tr>
+                            <td colspan="5">No blockchain records yet.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="footer-note" id="monitoring">Simulation stopped</div>
+    </div>
+
+    <script>
+        let simulationActive = false;
+        let simulationInterval = null;
+        let currentSample = null;
+        let energyChart = null;
+        let energyHistory = [];
+        let timeHistory = [];
+
+        function initChart() {
+            const context = document.getElementById('energyChart');
+            energyChart = new Chart(context, {
+                type: 'line',
+                data: {
+                    labels: timeHistory,
+                    datasets: [{
+                        label: 'Simulated Energy',
+                        data: energyHistory,
+                        borderColor: '#5b6cff',
+                        backgroundColor: 'rgba(91, 108, 255, 0.12)',
+                        fill: true,
+                        tension: 0.35,
+                        pointRadius: 3,
+                        pointBackgroundColor: '#3a49c9',
+                        borderWidth: 3,
+                    }],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false,
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => ` ${context.parsed.y.toFixed(2)} power units`,
+                            },
+                        },
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(102, 112, 133, 0.08)' },
+                            ticks: { color: '#667085' },
+                        },
+                        y: {
+                            grid: { color: 'rgba(102, 112, 133, 0.08)' },
+                            ticks: { color: '#667085' },
+                        },
+                    },
+                },
+            });
+        }
+
+        async function fetchLiveSample() {
+            const response = await fetch('/api/live-update');
+            if (!response.ok) {
+                throw new Error('Unable to fetch live sample');
+            }
+            return response.json();
+        }
+
+        async function fetchBlockchainLogs() {
+            const response = await fetch('/blockchain-logs');
+            if (!response.ok) {
+                throw new Error('Unable to fetch blockchain logs');
+            }
+            const payload = await response.json();
+            renderLogs(payload.logs || []);
+        }
+
+        async function fetchSystemStatus() {
+            const response = await fetch('/system-status');
+            if (!response.ok) {
+                throw new Error('Unable to fetch system status');
+            }
+
+            const payload = await response.json();
+            updateSystemStatus(payload);
+        }
+
+        function updateSensorCards(sample) {
+            document.getElementById('voltage').textContent = sample.voltage;
+            document.getElementById('current').textContent = sample.current;
+            document.getElementById('temperature').textContent = sample.temperature;
+            document.getElementById('brightness').textContent = sample.brightness;
+        }
+
+        function updatePrediction(prediction) {
+            const predictionEl = document.getElementById('prediction');
+            const statusEl = document.getElementById('faultStatus');
+
+            if (prediction === 'Fault') {
+                predictionEl.textContent = '⚠ FAULT DETECTED';
+                statusEl.textContent = 'Fault detected';
+                statusEl.className = 'status-pill fault';
+            } else {
+                predictionEl.textContent = '✅ HEALTHY';
+                statusEl.textContent = 'System normal';
+                statusEl.className = 'status-pill healthy';
+            }
+        }
+
+        function updateSystemStatus(status) {
+            document.getElementById('chainMode').textContent = status.mode === 'chain' ? 'Ganache connected' : 'Demo mode';
+            document.getElementById('chainConnection').textContent = status.message || 'Unknown';
+
+            const latestLog = status.latest_log;
+            const txElement = document.getElementById('chainTx');
+
+            if (latestLog && latestLog.tx_hash) {
+                txElement.textContent = `${latestLog.tx_hash.slice(0, 16)}...`;
+            } else if (latestLog) {
+                txElement.textContent = latestLog.mode || 'local';
+            } else {
+                txElement.textContent = '--';
+            }
+
+            document.getElementById('logCount').textContent = `${status.log_count || 0} logs`;
+        }
+
+        function renderLogs(logs) {
+            const tbody = document.getElementById('logsBody');
+
+            if (!logs.length) {
+                tbody.innerHTML = '<tr><td colspan="5">No blockchain records yet.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = logs.map((log) => {
+                const statusClass = log.status && log.status.toLowerCase().includes('fault')
+                    ? 'fault'
+                    : log.status && log.status.toLowerCase().includes('repair')
+                        ? 'repair'
+                        : 'healthy';
+
+                const txLabel = log.tx_hash
+                    ? `${log.tx_hash.slice(0, 14)}...`
+                    : (log.mode || 'local');
+
+                return `
+                    <tr>
+                        <td>${log.pole_id || '--'}</td>
+                        <td><span class="badge ${statusClass}">${log.status || '--'}</span></td>
+                        <td>${log.timestamp_readable || '--'}</td>
+                        <td>${log.repair_log || '--'}</td>
+                        <td>${txLabel}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function appendEnergyPoint(sample) {
+            const energyValue = sample.energy || (sample.voltage * sample.current);
+            const label = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+            energyHistory.push(Number(energyValue.toFixed(2)));
+            timeHistory.push(label);
+
+            if (energyHistory.length > 12) {
+                energyHistory.shift();
+                timeHistory.shift();
+            }
+
+            energyChart.data.labels = timeHistory;
+            energyChart.data.datasets[0].data = energyHistory;
+            energyChart.update();
+
+            document.getElementById('energyLabel').textContent = `${energyValue.toFixed(2)} power units`;
+        }
+
+        async function refreshLiveSample() {
+            try {
+                const payload = await fetchLiveSample();
+                currentSample = payload.sample;
+                updateSensorCards(payload.sample);
+                updatePrediction(payload.prediction);
+                updateSystemStatus(payload.system_status || {});
+                renderLogs(payload.blockchain_logs || []);
+                appendEnergyPoint(payload.sample);
+                document.getElementById('monitoring').textContent = payload.blockchain?.message || 'Live update received';
+            } catch (error) {
+                console.error(error);
+                document.getElementById('monitoring').textContent = 'Unable to fetch live sample';
+            }
+        }
+
+        async function startSimulation() {
+            if (simulationActive) {
+                return;
+            }
+
+            simulationActive = true;
+            document.getElementById('monitoring').textContent = 'Simulation active - refreshing every 5 seconds';
+            document.getElementById('monitoring').style.color = '#1f9d55';
+
+            await refreshLiveSample();
+            simulationInterval = setInterval(refreshLiveSample, 5000);
+        }
+
+        function stopSimulation() {
+            if (!simulationActive) {
+                return;
+            }
+
+            simulationActive = false;
+            clearInterval(simulationInterval);
+            document.getElementById('monitoring').textContent = 'Simulation stopped';
+            document.getElementById('monitoring').style.color = '#667085';
+        }
+
+        async function logRepair() {
+            if (!currentSample) {
+                await refreshLiveSample();
+            }
+
+            const repairInput = document.getElementById('repairLogInput');
+            const repairLog = repairInput ? repairInput.value.trim() : '';
+            if (!repairLog) {
+                return;
+            }
+
+            try {
+                const response = await fetch('/maintenance', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        pole_id: currentSample.pole_id,
+                        repair_log: repairLog,
+                    }),
+                });
+
+                if (!response.ok) {
+                    throw new Error('Unable to store repair log');
+                }
+
+                await fetchBlockchainLogs();
+                await fetchSystemStatus();
+                document.getElementById('monitoring').textContent = 'Maintenance update stored';
+            } catch (error) {
+                console.error(error);
+                document.getElementById('monitoring').textContent = 'Failed to store maintenance update';
+            }
+        }
+
+        window.addEventListener('load', async () => {
+            initChart();
+            await refreshLiveSample();
+        });
+    </script>
+</body>
+</html>
