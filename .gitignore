@@ -1,5 +1,46 @@
+# Environment and API credentials
 .env
+.env.local
+.env.*.local
+.env.production
+.env.development
+*.env
+
+# API keys and secrets
+secrets.json
+credentials.json
+api_keys.txt
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Private keys and wallet files
+wallet.json
+keystore/
+*.keystore
+
+# Python
 __pycache__/
 .venv/
+venv/
 *.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+
+# Logs and local data
 *.log
+*.sqlite
+*.db
+
+# IDE and OS
+.vscode/
+.idea/
+*.swp
+*.swo
+Thumbs.db
+.DS_Store
